@@ -1,0 +1,39 @@
+#!/bin/bash
+# Frosted blur behind Claude Desktop on KDE Plasma 6 (Wayland), using the KWin
+# effect Better Blur DX (AUR: kwin-effects-better-blur-dx), which can blur a
+# window by its class. It replaces KWin's own blur effect, which it conflicts
+# with; other windows that ask for blur still get it. Run as your own user.
+#
+#   ./kwin-blur on [strength]   blur Claude Desktop (strength 1-15, default 7)
+#   ./kwin-blur off             back to KWin's own blur
+set -euo pipefail
+
+GROUP=Effect-better-blur-dx
+CLASSES=$'com.anthropic.Claude\nclaude-desktop\nclaude-desktop com.anthropic.Claude'
+effects() { qdbus6 org.kde.KWin /Effects "org.kde.kwin.Effects.$1" "$2" >/dev/null; }
+
+case ${1:-} in
+  on)
+    [[ -f /usr/lib/qt6/plugins/kwin/effects/plugins/better_blur_dx.so ]] ||
+      { echo "Install kwin-effects-better-blur-dx first." >&2; exit 1; }
+    kwriteconfig6 --file kwinrc --group Plugins --key blurEnabled false
+    kwriteconfig6 --file kwinrc --group Plugins --key better_blur_dxEnabled true
+    kwriteconfig6 --file kwinrc --group $GROUP --key WindowClasses "$CLASSES"
+    kwriteconfig6 --file kwinrc --group $GROUP --key BlurMatching true
+    kwriteconfig6 --file kwinrc --group $GROUP --key BlurNonMatching false
+    kwriteconfig6 --file kwinrc --group $GROUP --key BlurStrength "${2:-7}"
+    kwriteconfig6 --file kwinrc --group $GROUP --key NoiseStrength 6
+    effects unloadEffect blur || true
+    effects loadEffect better_blur_dx
+    effects reconfigureEffect better_blur_dx
+    echo "Blur on."
+    ;;
+  off)
+    kwriteconfig6 --file kwinrc --group Plugins --key better_blur_dxEnabled false
+    kwriteconfig6 --file kwinrc --group Plugins --key blurEnabled true
+    effects unloadEffect better_blur_dx || true
+    effects loadEffect blur
+    echo "Blur off."
+    ;;
+  *) sed -n '2,9p' "$0"; exit 1 ;;
+esac
