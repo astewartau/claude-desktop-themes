@@ -1,0 +1,120 @@
+#!/bin/bash
+# Themes for Claude Desktop (Arch package claude-desktop).
+#
+#   sudo ./claude-themes install [THEME]   install the engine and the themes in themes/, patch the
+#                                          app, add the pacman hook (THEME is the default: everforest)
+#   sudo claude-themes add FILE.json       add or update a theme from its theme file
+#   claude-themes use THEME                switch theme (as yourself; or use the app's theme picker)
+#   claude-themes list                     installed themes; * marks yours
+#   sudo claude-themes glass on|off        translucent main window, for a compositor blur
+#   sudo claude-themes apply               re-patch the app; the pacman hook runs this
+#   sudo claude-themes uninstall           put the original app back, remove everything
+#
+# The app's window loads claude.ai, so themes go in through the app itself:
+# patch_asar.py adds a small loader to app.asar that runs main.js from
+# /usr/local/share/claude-themes, which inserts the chosen theme's stylesheets
+# into the app's pages. Themes are built there by gen.py, so adding or
+# switching one needs no new patch. The original app.asar is kept there as
+# app.asar.orig. Restart Claude Desktop after install, glass or uninstall.
+set -euo pipefail
+
+RES=/usr/lib/claude-desktop/resources
+SHARE=/usr/local/share/claude-themes
+BIN=/usr/local/bin/claude-themes
+HOOK=/etc/pacman.d/hooks/claude-themes.hook
+ENGINE=(main.js loader.js patch_asar.py gen.py)
+CHOICE=$HOME/.config/Claude/claude-themes.json
+
+die() { echo "claude-themes: $*" >&2; exit 1; }
+root() { [[ $EUID -eq 0 ]] || die "run with sudo"; }
+
+apply() {
+  [[ -f $SHARE/patch_asar.py ]] || die "not installed: run 'install' first"
+  [[ -f $RES/app.asar ]] || die "$RES/app.asar not found"
+  # Keep the package's own archive; a patched one only gets its loader updated.
+  python3 -I "$SHARE/patch_asar.py" --check "$RES/app.asar" || cp "$RES/app.asar" "$SHARE/app.asar.orig"
+  python3 -I "$SHARE/patch_asar.py" "$RES/app.asar" "$SHARE/loader.js"
+}
+
+# Build a theme file into built/<id>, the id being the file's name.
+add() {
+  local file=$1 id
+  id=$(basename "$file" .json)
+  [[ $id =~ ^[a-z0-9][a-z0-9_-]*$ ]] || die "$file: name it like my-theme.json"
+  python3 -I "$SHARE/gen.py" "$file" "$SHARE/built/.$id"
+  rm -rf "${SHARE:?}/built/$id"
+  mv "$SHARE/built/.$id" "$SHARE/built/$id"
+  install -m 644 "$file" "$SHARE/themes/$id.json"
+  echo "added $id"
+}
+
+case ${1:-} in
+  install)
+    root
+    here=$(dirname "$(readlink -f "$0")")
+    [[ -d $here/engine && -d $here/themes ]] || die "run install from the repository"
+    install -d "$SHARE/themes" "$SHARE/built" /etc/pacman.d/hooks
+    for f in "${ENGINE[@]}"; do install -m 644 "$here/engine/$f" "$SHARE/$f"; done
+    install -m 755 "$here/claude-themes" "$SHARE/claude-themes"
+    ln -sf "$SHARE/claude-themes" "$BIN"
+    for t in "$here"/themes/*.json; do add "$t"; done
+    default=${2:-everforest}
+    [[ -d $SHARE/built/$default ]] || die "no theme $default"
+    echo "$default" >"$SHARE/default"
+    cat >"$HOOK" <<EOF
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = claude-desktop
+
+[Action]
+Description = Applying Claude Desktop themes...
+When = PostTransaction
+Exec = $SHARE/claude-themes apply
+EOF
+    apply
+    echo "Installed. Restart Claude Desktop to see it."
+    ;;
+  add)
+    root
+    [[ -f ${2:-} ]] || die "usage: claude-themes add FILE.json"
+    add "$2"
+    ;;
+  use)
+    [[ $EUID -ne 0 ]] || die "run as yourself, without sudo"
+    [[ -d $SHARE/built/${2:-.missing} ]] || die "no theme ${2:-}; see: claude-themes list"
+    mkdir -p "$(dirname "$CHOICE")"
+    printf '{"theme": "%s"}\n' "$2" >"$CHOICE"
+    echo "Theme $2. Restart Claude Desktop, or pick it in the app's theme menu to switch now."
+    ;;
+  list)
+    mine=$(sed -n 's/.*"theme": *"\([^"]*\)".*/\1/p' "$CHOICE" 2>/dev/null || true)
+    [[ -n $mine ]] || mine=$(cat "$SHARE/default" 2>/dev/null || true)
+    for d in "$SHARE"/built/*/; do
+      id=$(basename "$d")
+      [[ $id == "$mine" ]] && echo "* $id" || echo "  $id"
+    done
+    ;;
+  glass)
+    root
+    case ${2:-} in
+      on) rm -f "$SHARE/no-glass" ;;
+      off) touch "$SHARE/no-glass" ;;
+      *) die "usage: claude-themes glass on|off" ;;
+    esac
+    echo "Glass ${2}. Restart Claude Desktop."
+    ;;
+  apply) root; apply ;;
+  uninstall)
+    root
+    if [[ -f $SHARE/app.asar.orig ]] && python3 -I "$SHARE/patch_asar.py" --check "$RES/app.asar"; then
+      cp "$SHARE/app.asar.orig" "$RES/app.asar.tmp" && mv "$RES/app.asar.tmp" "$RES/app.asar"
+      echo "restored the original app.asar"
+    fi
+    rm -f "$HOOK" "$BIN"
+    rm -rf "$SHARE"
+    echo "Removed. Restart Claude Desktop."
+    ;;
+  *) sed -n '2,19p' "$0"; exit 1 ;;
+esac
