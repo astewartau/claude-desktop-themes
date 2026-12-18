@@ -1,6 +1,15 @@
 # Claude Desktop themes
 
-Themes for the Claude Desktop app on Linux, with an in-app theme picker and optional frosted glass on KDE Plasma. It comes with [Everforest](https://github.com/sainnhe/everforest); a new theme is one file of colours.
+Themes for the Claude Desktop app on Linux, with an in-app theme picker and optional frosted glass on KDE Plasma. A new theme is one file of colours.
+
+| Theme | Dark | Light |
+|---|---|---|
+| [Catppuccin](https://github.com/catppuccin/catppuccin) | Mocha | Latte |
+| [Everforest](https://github.com/sainnhe/everforest) (the default) | Dark | Light |
+| [Gruvbox](https://github.com/morhetz/gruvbox) | Dark | Light |
+| [Nord](https://www.nordtheme.com) | Polar Night | Snow Storm |
+| [Rosé Pine](https://rosepinetheme.com) | Main | Dawn |
+| [Solarized](https://ethanschoonover.com/solarized) | Dark | Light |
 
 - **The whole app themed** in the theme's dark and light palettes: surfaces, text, accents, buttons, menus. It follows the app's light/dark setting.
 - **A theme picker** in the title bar switches themes instantly.
@@ -76,7 +85,7 @@ A theme is one file in `themes/`, named for the theme (`themes/gruvbox.json` app
 | `fg_dim`, `fg` | secondary and main text | both |
 | `fg_bright` | the brightest text | dark |
 | `red` `orange` `yellow` `green` `aqua` `blue` `purple` | accents | both |
-| `bg_red` … `bg_purple` | a background tint for each accent, for chips and highlights | both |
+| `bg_red` … `bg_purple` | optional; a background tint for each accent, for chips and highlights (left out, the accent is mixed into `bg0`) | both |
 | `bg_magenta` | optional; a second purple tint (defaults to `bg_purple`) | both |
 
 Where each role is used: `green` is the focus glow and selection, `aqua` the frost and the strings in code, `red` the keywords and the close button, `orange` the brand colour (Claude's own orange), and `blue`, `bg_blue` and `bg_green` the glass gradients.
@@ -106,4 +115,4 @@ Your theme choice is kept in `~/.config/Claude/claude-themes.json`. Errors go to
 
 ## Licence
 
-MIT. The Everforest palette is by [sainnhe](https://github.com/sainnhe/everforest), also MIT.
+MIT. Each palette belongs to its authors, linked above and in its theme file; all are MIT too.

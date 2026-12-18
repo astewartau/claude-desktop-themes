@@ -2,7 +2,8 @@
 
 A theme file (themes/<name>.json) names a palette by role, separately for
 dark and light mode: backgrounds from deepest to raised, greys, text, seven
-accents, and a background tint for each accent. This turns it into:
+accents, and optionally a background tint for each accent. This turns it
+into:
 
   theme.css      the theme, in every app page
   glass.css      translucent surfaces for the transparent main window
@@ -176,15 +177,25 @@ def grain(h, alpha):
     return f'url("data:image/svg+xml,{svg}")'
 
 
+# A missing accent tint is the accent mixed into the main background, in
+# about the proportion Everforest's own tints have.
+TINT = {"dark": 0.8, "light": 0.89}
+
+
 def load(path):
-    """The theme file, checked for every role the build reads."""
+    """The theme file, checked for every role the build reads, with any
+    missing accent tints filled in."""
     with open(path) as f:
         theme = json.load(f)
+    if "name" not in theme:
+        sys.exit(f"{path}: no name")
     for mode, roles in (("dark", DARK_ROLES), ("light", LIGHT_ROLES)):
-        need = list(roles) + ACCENTS + [f"bg_{a}" for a in ACCENTS]
-        missing = [r for r in need if r not in theme.get(mode, {})]
+        p = theme.get(mode, {})
+        missing = [r for r in list(roles) + ACCENTS if r not in p]
         if missing:
             sys.exit(f"{path}: {mode} is missing {', '.join(missing)}")
+        for a in ACCENTS:
+            p.setdefault(f"bg_{a}", mix(p[a], p["bg0"], TINT[mode]))
     return theme
 
 
