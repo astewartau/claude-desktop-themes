@@ -1,9 +1,9 @@
-"""Add the Everforest loader to Claude Desktop's app.asar.
+"""Add the themes loader to Claude Desktop's app.asar.
 
 Appends two files to the archive and points the header at them: the loader
-(.vite/build/everforest.js) and a package.json whose "main" is the loader.
-The loader inserts the theme into the app's windows, then starts the app's
-real entry point. The rest of the archive is untouched.
+(.vite/build/claude-themes.js) and a package.json whose "main" is the loader.
+The loader runs the themes engine, then starts the app's real entry point.
+The rest of the archive is untouched.
 
 Usage: python3 patch_asar.py <app.asar> <loader.js>   (patches in place, or updates the loader)
        python3 patch_asar.py --check <app.asar>        (exit 0 if patched)
@@ -15,7 +15,7 @@ import re
 import struct
 import sys
 
-LOADER = ".vite/build/everforest.js"
+LOADER = ".vite/build/claude-themes.js"
 BLOCK = 4 * 1024 * 1024
 
 
@@ -80,7 +80,7 @@ def main():
     pkg = json.loads(file_bytes(data, node(header, "package.json")))
     if pkg["main"] == LOADER:
         old = file_bytes(data, node(header, LOADER)).decode()
-        real = pkg.get("everforestRealMain") or re.findall(r'require\("\.\./\.\./([^"]+)"\)', old)[-1]
+        real = pkg.get("claudeThemesRealMain") or re.findall(r'require\("\.\./\.\./([^"]+)"\)', old)[-1]
     else:
         real = pkg["main"]
     loader = open(loader_path, "rb").read().replace(
@@ -89,11 +89,11 @@ def main():
         print("app.asar already patched")
         return
     pkg["main"] = LOADER
-    pkg["everforestRealMain"] = real
+    pkg["claudeThemesRealMain"] = real
     new_pkg = json.dumps(pkg, indent=2).encode()
 
     data = bytearray(data)
-    node(header, ".vite/build")["files"]["everforest.js"] = entry(loader, len(data))
+    node(header, ".vite/build")["files"]["claude-themes.js"] = entry(loader, len(data))
     data += loader
     header["files"]["package.json"] = entry(new_pkg, len(data))
     data += new_pkg
